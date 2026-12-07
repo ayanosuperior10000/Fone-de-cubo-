@@ -1,0 +1,529 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1B55F5">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+</head><body>
+<title>Fone de Cubo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: uma coluna pensada para o celular. Player no topo (o que está tocando e o cronômetro),
+   ajustes de voz logo abaixo, biblioteca pesquisável e, por último, a importação do .md. */
+:root {
+  --bg: #EDF0F4;
+  --surface: #FFFFFF;
+  --fg: #121B26;
+  --muted: #5A6878;
+  --line: #D5DBE3;
+  --accent: #1B55F5;
+  --accent-fg: #FFFFFF;
+  --soft: #E3EAFE;
+  --run: #0E7C57;
+  --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C131A; --surface: #151F2A; --fg: #E8EEF5; --muted: #93A3B5; --line: #243242;
+    --accent: #6B96FF; --accent-fg: #0C131A; --soft: #1C2B45; --run: #3FD39B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C131A; --surface: #151F2A; --fg: #E8EEF5; --muted: #93A3B5; --line: #243242;
+  --accent: #6B96FF; --accent-fg: #0C131A; --soft: #1C2B45; --run: #3FD39B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2, h3 { margin: 0; text-wrap: balance; }
+.sub { margin: 2px 0 0; color: var(--muted); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.player h2 { font-size: 1.25rem; font-weight: 800; }
+.alg { font-family: var(--font-mono); font-weight: 700; font-size: 1.15rem; line-height: 1.7; margin: 0; overflow-wrap: anywhere; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
+.timer-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.timer { font-family: var(--font-mono); font-weight: 700; font-size: 2.6rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.timer[data-run="1"] { color: var(--run); }
+.timer.off { color: var(--muted); opacity: 0.55; }
+.times { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 14px 16px; font-weight: 800; min-height: 52px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-size: 1.05rem; }
+.btn.small { min-height: 40px; padding: 8px 14px; font-weight: 600; }
+.note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.panel h3, .lib-head h3 { font-size: 0.95rem; font-weight: 800; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field label, .field-row label { font-weight: 600; }
+.rate-val { font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+select, input[type="search"], textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+textarea { font-family: var(--font-mono); font-size: 0.9rem; min-height: 140px; resize: vertical; }
+input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.lib-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.group { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.group-title { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.item { text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.item[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+.item .nm { font-weight: 800; display: flex; justify-content: space-between; gap: 8px; }
+.item .nm span:last-child { color: var(--muted); font-weight: 600; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item .pv { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: var(--muted); padding: 12px 0; }
+
+details.panel summary { cursor: pointer; font-weight: 800; }
+details.panel[open] summary { margin-bottom: 4px; }
+pre.prompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 0.8rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.msg { min-height: 1.4em; font-size: 0.9rem; color: var(--run); margin: 0; }
+.msg.err { color: #C0392B; }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: transform 0.08s; } .btn:active { transform: scale(0.98); } }
+@media (max-width: 420px) { .timer { font-size: 2.2rem; } .two { grid-template-columns: 1fr; } }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Fone de Cubo</h1>
+    <p class="sub">Ouça seus algoritmos enquanto resolve. <span id="count"></span></p>
+  </header>
+
+  <section class="player" aria-label="Algoritmo selecionado">
+    <span class="label" id="pSet"></span>
+    <h2 id="pName"></h2>
+    <p class="alg" id="pAlg"></p>
+    <div class="timer-row">
+      <output class="timer" id="timer">0:00.0</output>
+      <span class="times" id="pTimes"></span>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="listen" type="button">Ouvir</button>
+      <button class="btn" id="stop" type="button">Parar</button>
+    </div>
+    <p class="note" id="hint"></p>
+  </section>
+
+  <section class="panel" aria-label="Ajustes de voz e cronômetro">
+    <h3>Voz e cronômetro</h3>
+    <div class="field">
+      <div class="field-row"><label for="rate">Velocidade da voz</label><span class="rate-val" id="rateVal">1.0×</span></div>
+      <input type="range" id="rate" min="0.5" max="3.5" step="0.1" value="1">
+      <p class="note">Algumas vozes ficam picotadas acima de 2×. Teste a sua.</p>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="lang">Idioma da leitura</label>
+        <select id="lang">
+          <option value="pt-BR">Português</option>
+          <option value="en-US">English</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="voice">Voz</label>
+        <select id="voice"></select>
+      </div>
+    </div>
+    <div class="field-row"><label for="useTimer">Cronômetro ao apertar Ouvir</label><input type="checkbox" id="useTimer"></div>
+    <div class="field-row"><label for="stopOnEnd">Parar o cronômetro quando o áudio acabar</label><input type="checkbox" id="stopOnEnd"></div>
+  </section>
+
+  <section aria-label="Biblioteca de algoritmos">
+    <div class="lib-head"><h3>Biblioteca</h3></div>
+    <div class="field" style="margin-top:8px"><input type="search" id="q" placeholder="Buscar por nome ou movimentos" aria-label="Buscar algoritmo"></div>
+    <div id="lib"></div>
+  </section>
+
+  <details class="panel" id="imp">
+    <summary>Importar seus algoritmos (.md)</summary>
+    <p class="note">1) Tire print do app de solver. 2) Mande a imagem para o modo IA do Google Lens (ou outra IA) com o pedido abaixo. 3) Cole o Markdown aqui ou escolha o arquivo.</p>
+    <pre class="prompt" id="prompt"></pre>
+    <div class="row"><button class="btn small" id="copyPrompt" type="button">Copiar pedido</button></div>
+    <div class="field"><label for="md">Markdown dos algoritmos</label><textarea id="md" placeholder="# PLL&#10;## T-perm&#10;`R U R' U' R' F R2 U' R' U' R U R' F'`"></textarea></div>
+    <div class="field"><label for="file">Ou escolha um arquivo .md / .txt</label><input type="file" id="file" accept=".md,.txt,text/plain,text/markdown"></div>
+    <div class="row">
+      <button class="btn small primary" id="add" type="button">Adicionar à biblioteca</button>
+      <button class="btn small" id="reset" type="button">Voltar aos exemplos</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="note">A biblioteca fica salva só neste aparelho.</p>
+  </details>
+</main>
+
+<script>
+// <pure>
+const ONE = "(?:[URFDLB]w?|[urfdlb]|[MES]|[xyz])(?:2'|'2|2|3|')?";
+const FULL = new RegExp('^(?:' + ONE + ')+$');
+const EACH = new RegExp(ONE, 'g');
+
+function canon(tok) {
+  const m = tok.match(/^([URFDLB]w?|[urfdlb]|[MES]|[xyz])(2'|'2|2|3|')?$/);
+  let base = m[1], suf = m[2] || '';
+  if (suf === "'2") suf = "2'";
+  if (suf === '3') suf = "'";
+  return base + suf;
+}
+
+// Devolve a lista de movimentos ou null se a linha não for notação.
+function tokenize(line, forced) {
+  const s = line.replace(/[’‘′´]/g, "'").replace(/[()\[\],;.]/g, ' ').trim();
+  if (!s || s.indexOf('???') >= 0) return null;
+  const parts = s.split(/\s+/);
+  const out = [];
+  for (const p of parts) {
+    if (!FULL.test(p)) return null;
+    for (const t of p.match(EACH)) out.push(canon(t));
+  }
+  if (!forced && parts.length < 2 && !(out.length >= 4 && /['2]/.test(s))) return null;
+  return out;
+}
+
+function parseMd(text) {
+  const algs = [];
+  let set = 'Geral', name = '', auto = 0, skipped = 0;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const h = line.match(/^(#{1,6})\s*(.+)$/);
+    if (h) {
+      const t = h[2].replace(/[*_`]/g, '').trim();
+      if (h[1].length === 1) { set = t; name = ''; } else { name = t; }
+      continue;
+    }
+    let tokens = null, label = '';
+    const tick = line.match(/`([^`]+)`/);
+    if (tick) {
+      tokens = tokenize(tick[1], true);
+      label = line.replace(tick[0], '');
+    } else {
+      const bare = line.replace(/^[-*+>\s]+|^\d+[.)]\s+/, '');
+      tokens = tokenize(bare, false);
+      if (!tokens) {
+        const sp = bare.match(/^(.*)(?::|\s[—–-]\s)\s*([^:]+)$/);
+        if (sp) {
+          tokens = tokenize(sp[2], false);
+          if (tokens) label = sp[1];
+        }
+      }
+    }
+    if (!tokens) {
+      if (tick || line.indexOf('???') >= 0) skipped++;
+      continue;
+    }
+    label = label.replace(/^[-*+>\s]+|^\d+[.)]\s+/, '').replace(/[*_]/g, '').replace(/[:\s—–-]+$/, '').trim();
+    algs.push({ set: set, name: label || name || ('Algoritmo ' + (++auto)), tokens: tokens });
+  }
+  return { algs: algs, skipped: skipped };
+}
+
+const PACKS = {
+  'pt-BR': {
+    names: { U: 'u', R: 'erre', F: 'efe', D: 'dê', L: 'ele', B: 'bê', M: 'eme', E: 'ê', S: 'esse', x: 'xis', y: 'ípsilon', z: 'zê' },
+    wide: 'duplo', prime: 'linha', two: 'dois'
+  },
+  'en-US': {
+    names: { U: 'you', R: 'are', F: 'eff', D: 'dee', L: 'el', B: 'bee', M: 'em', E: 'ee', S: 'ess', x: 'ex', y: 'why', z: 'zee' },
+    wide: 'wide', prime: 'prime', two: 'two'
+  }
+};
+
+function speakMove(tok, pack) {
+  const m = tok.match(/^([URFDLB]w?|[urfdlb]|[MES]|[xyz])(2'|2|')?$/);
+  const base = m[1], suf = m[2] || '';
+  let words = [];
+  if (/^[URFDLB]w$/.test(base)) { words.push(pack.names[base[0]], pack.wide); }
+  else if (/^[urfdlb]$/.test(base)) { words.push(pack.names[base.toUpperCase()], pack.wide); }
+  else { words.push(pack.names[base]); }
+  if (suf === '2') words.push(pack.two);
+  else if (suf === "'") words.push(pack.prime);
+  else if (suf === "2'") words.push(pack.two, pack.prime);
+  return words.join(' ');
+}
+
+function toSpeech(tokens, pack) {
+  return tokens.map(function (t) { return speakMove(t, pack); }).join(', ') + '.';
+}
+// </pure>
+
+(function () {
+  var SAMPLE = [
+    '# Exemplos',
+    '## Sexy move', "`R U R' U'`",
+    '## Sune', "`R U R' U R U2 R'`",
+    '## Antisune', "`R U2 R' U' R U' R'`",
+    '## OLL cruz H', "`R U2 R' U' R U R' U' R U' R'`",
+    '## T-perm', "`R U R' U' R' F R2 U' R' U' R U R' F'`",
+    '## Y-perm', "`F R U' R' U' R U R' F' R U R' U' R' F R F'`",
+    '## Ua-perm', "`R U' R U R U R U' R' U' R2`",
+    '## Ub-perm', "`R2 U R U R' U' R' U' R' U R'`",
+    '## H-perm', '`M2 U M2 U2 M2 U M2`',
+    '## Jb-perm', "`R U R' F' R U R' U' R' F R2 U' R'`"
+  ].join('\n');
+
+  var PROMPT = [
+    'Esta imagem é um print de um app de cubo mágico com algoritmos. Transcreva TODOS em Markdown, exatamente neste formato:',
+    '',
+    '# NOME DO CONJUNTO (ex.: OLL, PLL, F2L)',
+    '## Nome ou número do caso',
+    "`R U R' U'`",
+    '',
+    "Regras: um algoritmo por linha, dentro de crases. Use só a notação padrão: U R F D L B, M E S, x y z, w para camada dupla, ' para anti-horário e 2 para meia volta. Troque ’ ou ′ por '. Não invente movimentos: se algo estiver ilegível, escreva ??? no lugar. Não escreva explicações, só o Markdown."
+  ].join('\n');
+
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  var settings = Object.assign({ rate: 1, voice: '', lang: 'pt-BR', timer: true, stopOnEnd: false, custom: '' }, store.get('fc-settings', {}));
+  var times = store.get('fc-times', {});
+  var lib = [], selected = '', runId = 0;
+  // Ponte nativa (APK): o app Android expõe window.AndroidTTS. No navegador ela não existe e usamos speechSynthesis.
+  var bridge = (typeof window.AndroidTTS !== 'undefined') ? window.AndroidTTS : null;
+  var webTTS = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  var supported = !!bridge || webTTS;
+  var nativeDone = null; // callback do fim da fala nativa
+  window.__ttsDone = function (id) { if (nativeDone) nativeDone(Number(id)); };
+
+  function fmt(ms) {
+    var s = ms / 1000, m = Math.floor(s / 60);
+    return m + ':' + (s % 60).toFixed(1).padStart(4, '0');
+  }
+  function save() { store.set('fc-settings', settings); }
+
+  // ---------- biblioteca ----------
+  function buildLib() {
+    var res = parseMd(settings.custom ? settings.custom : SAMPLE);
+    var seen = {};
+    lib = res.algs.map(function (a) {
+      a.text = a.tokens.join(' ');
+      a.id = a.set + '|' + a.name + '|' + a.text;
+      return a;
+    }).filter(function (a) { if (seen[a.id]) return false; seen[a.id] = 1; return true; });
+    if (!lib.some(function (a) { return a.id === selected; })) selected = lib.length ? lib[0].id : '';
+  }
+  function current() { return lib.find(function (a) { return a.id === selected; }); }
+
+  function renderLib() {
+    var q = $('q').value.trim().toLowerCase();
+    var box = $('lib');
+    box.textContent = '';
+    var groups = {}, order = [];
+    lib.forEach(function (a) {
+      if (q && (a.name + ' ' + a.set + ' ' + a.text).toLowerCase().indexOf(q) < 0) return;
+      if (!groups[a.set]) { groups[a.set] = []; order.push(a.set); }
+      groups[a.set].push(a);
+    });
+    if (!order.length) {
+      var e = document.createElement('p'); e.className = 'empty';
+      e.textContent = lib.length ? 'Nenhum algoritmo encontrado.' : 'Biblioteca vazia. Importe um arquivo .md abaixo.';
+      box.appendChild(e);
+    }
+    order.forEach(function (s) {
+      var g = document.createElement('div'); g.className = 'group';
+      var t = document.createElement('div'); t.className = 'group-title'; t.textContent = s; g.appendChild(t);
+      groups[s].forEach(function (a) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'item';
+        b.setAttribute('aria-pressed', a.id === selected ? 'true' : 'false');
+        var n = document.createElement('div'); n.className = 'nm';
+        var n1 = document.createElement('span'); n1.textContent = a.name;
+        var n2 = document.createElement('span'); n2.textContent = times[a.id] ? 'melhor ' + fmt(times[a.id].best) : '';
+        n.appendChild(n1); n.appendChild(n2);
+        var p = document.createElement('div'); p.className = 'pv'; p.textContent = a.text;
+        b.appendChild(n); b.appendChild(p);
+        b.addEventListener('click', function () { select(a.id); });
+        g.appendChild(b);
+      });
+      box.appendChild(g);
+    });
+    $('count').textContent = lib.length + (lib.length === 1 ? ' algoritmo' : ' algoritmos') + (settings.custom ? '.' : ' de exemplo.');
+  }
+
+  function renderPlayer() {
+    var a = current();
+    $('pSet').textContent = a ? a.set : '';
+    $('pName').textContent = a ? a.name : 'Nenhum algoritmo';
+    $('pAlg').textContent = a ? a.text : 'Importe um arquivo .md para começar.';
+    var tm = a && times[a.id];
+    $('pTimes').textContent = tm ? 'último ' + fmt(tm.last) + ' · melhor ' + fmt(tm.best) : '';
+    $('listen').disabled = !a || !supported;
+    $('timer').classList.toggle('off', !settings.timer);
+    $('hint').textContent = !supported
+      ? 'Sem voz disponível. No APK, confira se a ponte AndroidTTS foi adicionada; no navegador, use o Chrome.'
+      : settings.timer
+        ? 'Ao apertar Ouvir o cronômetro começa. Aperte Parar quando terminar o algoritmo.'
+        : 'Cronômetro desligado.';
+  }
+
+  function select(id) {
+    stopAll(false);
+    selected = id;
+    $('timer').textContent = '0:00.0';
+    renderPlayer(); renderLib();
+  }
+
+  // ---------- cronômetro ----------
+  var t0 = 0, tick = null, running = false;
+  function startTimer() {
+    stopTimer(false);
+    t0 = performance.now(); running = true;
+    $('timer').dataset.run = '1';
+    $('timer').textContent = '0:00.0';
+    tick = setInterval(function () { $('timer').textContent = fmt(performance.now() - t0); }, 100);
+  }
+  function stopTimer(record) {
+    if (!running) return;
+    clearInterval(tick); running = false;
+    var el = performance.now() - t0;
+    $('timer').textContent = fmt(el);
+    delete $('timer').dataset.run;
+    var a = current();
+    if (record && a && el > 300) {
+      var prev = times[a.id];
+      times[a.id] = { last: el, best: prev ? Math.min(prev.best, el) : el };
+      store.set('fc-times', times);
+      renderPlayer(); renderLib();
+    }
+  }
+
+  // ---------- voz ----------
+  function nativeVoices() {
+    try { return JSON.parse(bridge.getVoices(settings.lang)) || []; } catch (e) { return []; }
+  }
+  function voicesFor() {
+    if (bridge) return nativeVoices().map(function (v) { return { name: v.name, lang: v.lang, voiceURI: v.name }; });
+    var all = webTTS ? speechSynthesis.getVoices() : [];
+    var pre = settings.lang.slice(0, 2).toLowerCase();
+    var f = all.filter(function (v) { return v.lang && v.lang.toLowerCase().indexOf(pre) === 0; });
+    return f.length ? f : all;
+  }
+  function renderVoices() {
+    var sel = $('voice');
+    sel.textContent = '';
+    var d = document.createElement('option'); d.value = ''; d.textContent = 'Padrão do aparelho'; sel.appendChild(d);
+    voicesFor().forEach(function (v) {
+      var o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + ' (' + v.lang + ')'; sel.appendChild(o);
+    });
+    sel.value = settings.voice;
+    if (sel.value !== settings.voice) { sel.value = ''; }
+  }
+  function pickVoice() {
+    if (bridge || !settings.voice) return null;
+    return speechSynthesis.getVoices().find(function (v) { return v.voiceURI === settings.voice; }) || null;
+  }
+
+  function listen() {
+    var a = current();
+    if (!a || !supported) return;
+    var my = ++runId;
+    var text = toSpeech(a.tokens, PACKS[settings.lang]);
+    if (bridge) {
+      nativeDone = function (id) { if (id === my && my === runId && settings.timer && settings.stopOnEnd) stopTimer(true); };
+      if (settings.timer) startTimer(); else { stopTimer(false); $('timer').textContent = '0:00.0'; }
+      try { bridge.speak(text, settings.lang, settings.rate, settings.voice || '', my); }
+      catch (e) { msg('Erro ao falar: ' + e, true); }
+      return;
+    }
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = settings.rate;
+    var v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = settings.lang; }
+    var done = function () { if (my === runId && settings.timer && settings.stopOnEnd) stopTimer(true); };
+    u.onend = done;
+    u.onerror = done;
+    if (settings.timer) startTimer(); else { stopTimer(false); $('timer').textContent = '0:00.0'; }
+    speechSynthesis.speak(u);
+  }
+  function stopAll(record) {
+    runId++;
+    if (bridge) { try { bridge.stop(); } catch (e) {} }
+    else if (webTTS) speechSynthesis.cancel();
+    stopTimer(record);
+  }
+
+  // ---------- importação ----------
+  function msg(t, err) { var m = $('msg'); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); }
+  function importText(t) {
+    var res = parseMd(t);
+    if (!res.algs.length) { msg('Não encontrei algoritmos nesse texto. Confira o formato do exemplo acima.', true); return; }
+    settings.custom = (settings.custom ? settings.custom + '\n\n' : '') + t;
+    save(); buildLib(); renderLib(); renderPlayer();
+    msg(res.algs.length + ' algoritmos lidos' + (res.skipped ? ', ' + res.skipped + ' linhas ignoradas (ilegíveis ou fora do padrão)' : '') + '.');
+  }
+
+  // ---------- eventos ----------
+  $('listen').addEventListener('click', listen);
+  $('stop').addEventListener('click', function () { stopAll(true); });
+  $('q').addEventListener('input', renderLib);
+  $('rate').addEventListener('input', function (e) {
+    settings.rate = parseFloat(e.target.value);
+    $('rateVal').textContent = settings.rate.toFixed(1) + '×';
+    save();
+  });
+  $('lang').addEventListener('change', function (e) { settings.lang = e.target.value; settings.voice = ''; save(); renderVoices(); });
+  $('voice').addEventListener('change', function (e) { settings.voice = e.target.value; save(); });
+  $('useTimer').addEventListener('change', function (e) {
+    settings.timer = e.target.checked; save();
+    if (!settings.timer) stopTimer(false);
+    renderPlayer();
+  });
+  $('stopOnEnd').addEventListener('change', function (e) { settings.stopOnEnd = e.target.checked; save(); });
+  $('add').addEventListener('click', function () { var t = $('md').value; if (t.trim()) { importText(t); $('md').value = ''; } else msg('Cole o Markdown ou escolha um arquivo.', true); });
+  $('reset').addEventListener('click', function () { settings.custom = ''; save(); buildLib(); renderLib(); renderPlayer(); msg('Exemplos restaurados.'); });
+  $('file').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { importText(String(r.result)); e.target.value = ''; };
+    r.onerror = function () { msg('Não consegui ler o arquivo.', true); };
+    r.readAsText(f);
+  });
+  $('copyPrompt').addEventListener('click', function () {
+    var ok = function () { msg('Pedido copiado.'); };
+    var fallback = function () {
+      var rg = document.createRange(); rg.selectNodeContents($('prompt'));
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(rg);
+      msg('Selecionei o texto. Use Copiar no menu do celular.');
+    };
+    try { navigator.clipboard.writeText(PROMPT).then(ok, fallback); } catch (e) { fallback(); }
+  });
+
+  // ---------- início ----------
+  $('prompt').textContent = PROMPT;
+  $('rate').value = settings.rate;
+  $('rateVal').textContent = Number(settings.rate).toFixed(1) + '×';
+  $('lang').value = settings.lang;
+  $('useTimer').checked = !!settings.timer;
+  $('stopOnEnd').checked = !!settings.stopOnEnd;
+  buildLib(); renderVoices(); renderPlayer(); renderLib();
+  if (webTTS && !bridge) speechSynthesis.onvoiceschanged = renderVoices;
+  // A voz nativa pode demorar a inicializar: tenta de novo algumas vezes.
+  if (bridge) { var tries = 0, iv = setInterval(function () { renderVoices(); if (++tries > 8) clearInterval(iv); }, 600); }
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body></html>
